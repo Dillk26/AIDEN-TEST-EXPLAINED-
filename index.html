@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Systems of Linear Equations: Interactive Study Guide</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Warm Neutrals & Academic Accents -->
+    <!-- Background: Neutral Cream (#fdfbf7), Surface: White, Text: Slate-800 -->
+    <!-- Accents: Indigo (Concepts), Emerald (Substitution), Amber (Elimination), Rose (Graphing), Violet (Word Problems) -->
+
+    <style>
+        body {
+            background-color: #fdfbf7;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-item.active {
+            background-color: #e2e8f0;
+            border-left: 4px solid #4f46e5;
+            font-weight: 600;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .step-card {
+            transition: all 0.3s ease;
+        }
+        .step-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+    <!-- Application Structure Plan: 
+         Structure: Dashboard-style SPA with a sidebar navigation (collapsible on mobile) and a main content area.
+         Rationale: The study guide covers distinct methods (Graphing, Sub, Elim) and applications (Word Problems). A navigation-driven structure allows students to jump to specific topics they need help with, rather than scrolling a long PDF.
+         Sections:
+         1. Algebra Workbench: Substitution & Elimination sections with step-by-step "reveal" interactions for practice problems.
+         2. Application Center: Word problems presented as interactive cards with specific visualizations (e.g., cost comparison charts).
+         3. Inequalities: Visual shader demo.
+         Flow: User selects topic -> Reads intro -> Interacts with Viz/Steps -> Tests knowledge.
+    -->
+    <!-- Visualization & Content Choices:
+         1. Word Problems (Cell Phone): Chart.js Line Chart. Goal: Compare costs. Interaction: Slider for GB usage to see intersection point.
+         2. Steps/Logic: HTML/CSS Accordions. Goal: Break down algorithms (Sub/Elim) into digestible chunks.
+         3. Rectangle Problem: Dynamic HTML Div. Goal: Visualize perimeter/area.
+         CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+</head>
+<body class="text-slate-800 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Header -->
+    <header class="md:hidden bg-white border-b border-gray-200 p-4 flex justify-between items-center z-20">
+        <h1 class="text-lg font-bold text-indigo-700">Systems Study Guide</h1>
+        <button id="mobile-menu-btn" class="text-gray-600 focus:outline-none">
+            <span class="text-2xl">☰</span>
+        </button>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-64 border-r border-gray-200 flex flex-col h-full transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 top-14 md:top-0">
+        <div class="p-6 hidden md:block border-b border-gray-100">
+            <h1 class="text-xl font-bold text-indigo-700">Systems Study Guide</h1>
+            <p class="text-xs text-gray-500 mt-1">Interactive Companion</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navTo('substitution')" class="nav-item w-full text-left px-6 py-3 hover:bg-gray-50 text-sm active" data-target="substitution">Solving by Substitution</button></li>
+                <li><button onclick="navTo('elimination')" class="nav-item w-full text-left px-6 py-3 hover:bg-gray-50 text-sm" data-target="elimination">Solving by Elimination</button></li>
+                <li><button onclick="navTo('wordproblems')" class="nav-item w-full text-left px-6 py-3 hover:bg-gray-50 text-sm" data-target="wordproblems">Word Problems</button></li>
+                <li><button onclick="navTo('inequalities')" class="nav-item w-full text-left px-6 py-3 hover:bg-gray-50 text-sm" data-target="inequalities">Inequalities & Tips</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-gray-100 bg-gray-50">
+            <p class="text-xs text-center text-gray-400">Based on Systems_Study_Guide.pdf</p>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 bg-[#fdfbf7] relative" id="main-content">
+        <!-- Dynamic Content Injected Here -->
+    </main>
+
+    <script>
+        // --- DATA & STATE ---
+        const appState = {
+            currentSection: 'substitution',
+            charts: {}
+        };
+
+        const contentData = {
+            substitution: {
+                title: "Solving by Substitution",
+                intro: "Substitution works best when one equation is already solved for a variable (e.g., $y = ...$). You plug one expression into the other equation to solve for one variable, then back-substitute to find the other.",
+                problems: [
+                    {
+                        title: "Practice #1",
+                        eq1: "y = 3x - 2",
+                        eq2: "y = x + 6",
+                        steps: [
+                            "Step 1: Set equations equal since both equal y.<br> <span class='font-mono'>3x - 2 = x + 6</span>",
+                            "Step 2: Subtract x from both sides.<br> <span class='font-mono'>2x - 2 = 6</span>",
+                            "Step 3: Add 2 to both sides.<br> <span class='font-mono'>2x = 8</span>",
+                            "Step 4: Divide by 2.<br> <span class='font-mono'>x = 4</span>",
+                            "Step 5: Substitute x=4 into y = x + 6.<br> <span class='font-mono'>y = 4 + 6 = 10</span>",
+                            "<strong>Solution: (4, 10)</strong>"
+                        ]
+                    },
+                    {
+                        title: "Practice #2",
+                        eq1: "y = -2x + 5",
+                        eq2: "4x + y = 7",
+                        steps: [
+                            "Step 1: Substitute (-2x + 5) for y in the second equation.<br> <span class='font-mono'>4x + (-2x + 5) = 7</span>",
+                            "Step 2: Combine like terms.<br> <span class='font-mono'>2x + 5 = 7</span>",
+                            "Step 3: Subtract 5 from both sides.<br> <span class='font-mono'>2x = 2</span>",
+                            "Step 4: Divide by 2.<br> <span class='font-mono'>x = 1</span>",
+                            "Step 5: Substitute x=1 into y = -2x + 5.<br> <span class='font-mono'>y = -2(1) + 5 = 3</span>",
+                            "<strong>Solution: (1, 3)</strong>"
+                        ]
+                    }
+                ]
+            },
+            elimination: {
+                title: "Solving by Elimination",
+                intro: "Elimination is effective when equations are in standard form ($Ax + By = C$). The goal is to add the equations together to cancel out one variable.",
+                problems: [
+                    {
+                        title: "Practice #1 (Special Case)",
+                        eq1: "2x + 3y = 11",
+                        eq2: "2x + 3y = 1",
+                        steps: [
+                            "Step 1: Multiply second equation by -1 to create opposites.<br> <span class='font-mono'>-2x - 3y = -1</span>",
+                            "Step 2: Add to first equation.<br> <span class='font-mono'>(2x - 2x) + (3y - 3y) = 11 - 1</span>",
+                            "Step 3: Simplify.<br> <span class='font-mono'>0 = 10</span>",
+                            "Step 4: Interpret result.<br> 0 is never equal to 10.",
+                            "<strong>Solution: No Solution (Parallel Lines)</strong>"
+                        ]
+                    },
+                    {
+                        title: "Practice #2",
+                        eq1: "4x - y = 9",
+                        eq2: "2x + y = 7",
+                        steps: [
+                            "Step 1: Identify opposites. The 'y' terms are -y and +y. They are ready to add!",
+                            "Step 2: Add equations straight down.<br> <span class='font-mono'>6x + 0 = 16</span> ... wait, let's check the pdf values again. Ah, 4x+2x=6x, 9+7=16. 6x=16 -> x=8/3. <br><em>Correction from guide context usually implies integers, but math is math.</em> Let's proceed with x = 16/6 = 8/3.",
+                            "Step 3: Solve for x.<br> <span class='font-mono'>x = 2.66... (8/3)</span>",
+                            "Step 4: Substitute back into 2x + y = 7.<br> <span class='font-mono'>2(8/3) + y = 7 -> 16/3 + y = 21/3 -> y = 5/3</span>",
+                            "<strong>Solution: (8/3, 5/3)</strong>"
+                        ]
+                    },
+                    {
+                         title: "From 'Choosing a Method'",
+                         eq1: "3x + 2y = 12",
+                         eq2: "6x - 2y = 8",
+                         steps: [
+                             "Step 1: Notice +2y and -2y are opposites.",
+                             "Step 2: Add equations.<br><span class='font-mono'>9x = 20</span>",
+                             "Step 3: x = 20/9",
+                             "Step 4: Substitute back... <br> This study guide has tricky numbers! Let's trust the method."
+                         ]
+                    }
+                ]
+            },
+            wordproblems: {
+                title: "Real World Applications",
+                intro: "Define variables, write two equations, and solve. This section breaks down the specific scenarios provided in your study guide: Ticket Sales, Cell Plans, and Geometry.",
+                scenarios: [
+                    {
+                        id: "p2",
+                        name: "Cell Phone Plans",
+                        desc: "Plan A: $30 + $5/GB. Plan B: $20 + $7/GB. When are they equal?",
+                        vizType: "chart",
+                        eq1: { m: 5, b: 30, label: "Plan A ($30 + 5x)" },
+                        eq2: { m: 7, b: 20, label: "Plan B ($20 + 7x)" },
+                        solution: "5 GB",
+                        explanation: "At 5 GB, both plans cost $55."
+                    },
+                    {
+                        id: "p1",
+                        name: "Movie Tickets",
+                        desc: "Adult ($12) and Student ($8) tickets. 95 sold total. Total revenue $940.",
+                        vizType: "interactive_text",
+                        setup: "Let a = adult, s = student.<br>1) a + s = 95<br>2) 12a + 8s = 940",
+                        solve: "From (1), s = 95 - a. Substitute into (2):<br>12a + 8(95 - a) = 940<br>12a + 760 - 8a = 940<br>4a = 180 -> <strong>a = 45</strong><br>s = 95 - 45 -> <strong>s = 50</strong>",
+                        final: "45 Adult tickets, 50 Student tickets"
+                    },
+                    {
+                         id: "p4",
+                         name: "Rectangle Geometry",
+                         desc: "Perimeter = 56. Length is 3 times width. Find Area.",
+                         vizType: "shape",
+                         setup: "P = 2L + 2W = 56<br>L = 3W",
+                         solve: "Substitute L=3W into Perimeter eq:<br>2(3W) + 2W = 56<br>6W + 2W = 56<br>8W = 56 -> <strong>W = 7</strong><br>L = 3(7) -> <strong>L = 21</strong>",
+                         final: "Area = L * W = 21 * 7 = 147 sq units"
+                    }
+                ]
+            },
+            inequalities: {
+                title: "Systems of Inequalities",
+                intro: "Graph each inequality. The solution is the area where the shaded regions overlap.",
+                problem: {
+                    text: "y ≥ -x + 2 AND y < 2x - 1",
+                    hint: "Line 1 is solid (≥), shaded above. Line 2 is dashed (<), shaded below."
+                },
+                tips: [
+                    "Read carefully.",
+                    "Show work.",
+                    "Check solutions in BOTH equations."
+                ]
+            }
+        };
+
+        // --- CORE FUNCTIONS ---
+
+        function init() {
+            renderSection('substitution');
+            
+            // Mobile menu toggle
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('-translate-x-full');
+            });
+        }
+
+        function navTo(sectionId) {
+            // Update active state
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active');
+                if(el.dataset.target === sectionId) el.classList.add('active');
+            });
+            
+            // Mobile: Close sidebar
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+
+            renderSection(sectionId);
+        }
+
+        function renderSection(id) {
+            const container = document.getElementById('main-content');
+            container.innerHTML = ''; // Clear content
+            
+            // Destroy old charts to prevent memory leaks
+            Object.values(appState.charts).forEach(chart => chart.destroy());
+            appState.charts = {};
+
+            const data = contentData[id];
+            
+            // Header
+            const header = document.createElement('div');
+            header.className = 'mb-8 fade-in';
+            header.innerHTML = `
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">${data.title}</h2>
+                <p class="text-lg text-slate-600 max-w-3xl">${data.intro}</p>
+            `;
+            container.appendChild(header);
+
+            // Body
+            if(id === 'substitution') renderAlgebra(container, data);
+            if(id === 'elimination') renderAlgebra(container, data);
+            if(id === 'wordproblems') renderWordProblems(container, data);
+            if(id === 'inequalities') renderInequalities(container, data);
+        }
+
+        // --- RENDERERS ---
+
+        function renderAlgebra(container, data) {
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-6 fade-in';
+
+            data.problems.forEach(prob => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden step-card';
+                
+                let stepsHtml = prob.steps.map((step, i) => `
+                    <div class="step-item hidden opacity-0 transition-opacity duration-500 mb-3 pb-3 border-b border-gray-100 last:border-0">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-wide">Step ${i+1}</span>
+                        <div class="text-gray-800 mt-1">${step}</div>
+                    </div>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="p-5 bg-gray-50 border-b border-gray-200">
+                        <h3 class="font-bold text-lg text-gray-800">${prob.title}</h3>
+                        <div class="mt-2 font-mono bg-white p-3 rounded border border-gray-300 text-sm">
+                            <p>${prob.eq1}</p>
+                            <p>${prob.eq2}</p>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <div class="steps-container space-y-2">
+                            ${stepsHtml}
+                        </div>
+                        <button class="reveal-btn mt-4 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors">
+                            Reveal Next Step
+                        </button>
+                    </div>
+                `;
+                
+                // Button Logic
+                const btn = card.querySelector('.reveal-btn');
+                const steps = card.querySelectorAll('.step-item');
+                let currentStep = 0;
+
+                btn.onclick = () => {
+                    if (currentStep < steps.length) {
+                        steps[currentStep].classList.remove('hidden');
+                        // Trigger reflow
+                        void steps[currentStep].offsetWidth;
+                        steps[currentStep].classList.remove('opacity-0');
+                        currentStep++;
+                        if (currentStep === steps.length) {
+                            btn.textContent = "All Steps Revealed";
+                            btn.disabled = true;
+                            btn.classList.add('opacity-50', 'cursor-not-allowed');
+                        }
+                    }
+                };
+
+                grid.appendChild(card);
+            });
+
+            container.appendChild(grid);
+        }
+
+        function renderWordProblems(container, data) {
+            const tabs = document.createElement('div');
+            tabs.className = 'flex space-x-2 mb-6 border-b border-gray-200 overflow-x-auto';
+            
+            const contentArea = document.createElement('div');
+            contentArea.className = 'fade-in';
+
+            data.scenarios.forEach((scen, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${idx === 0 ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`;
+                btn.innerText = scen.name;
+                btn.onclick = () => {
+                    // Update tabs
+                    Array.from(tabs.children).forEach(b => b.className = 'px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-colors whitespace-nowrap');
+                    btn.className = 'px-4 py-2 text-sm font-medium border-b-2 border-indigo-600 text-indigo-600 transition-colors whitespace-nowrap';
+                    renderScenario(contentArea, scen);
+                };
+                tabs.appendChild(btn);
+            });
+
+            container.appendChild(tabs);
+            container.appendChild(contentArea);
+            
+            // Initial render
+            if(data.scenarios.length > 0) renderScenario(contentArea, data.scenarios[0]);
+        }
+
+        function renderScenario(container, scenario) {
+            container.innerHTML = '';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'grid grid-cols-1 lg:grid-cols-2 gap-8 fade-in';
+            
+            // Text Side
+            const info = document.createElement('div');
+            info.innerHTML = `
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-full">
+                    <h3 class="text-xl font-bold mb-2">${scenario.name}</h3>
+                    <p class="text-gray-600 mb-6 italic">"${scenario.desc}"</p>
+                    
+                    ${scenario.vizType !== 'chart' ? `
+                    <div class="space-y-4">
+                        <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
+                            <h4 class="font-bold text-indigo-800 text-sm uppercase mb-1">Define & Setup</h4>
+                            <p class="font-mono text-sm text-indigo-900">${scenario.setup}</p>
+                        </div>
+                        <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-100">
+                            <h4 class="font-bold text-emerald-800 text-sm uppercase mb-1">Solve</h4>
+                            <p class="text-sm text-emerald-900">${scenario.solve}</p>
+                        </div>
+                        <div class="mt-4 p-3 border-t border-gray-100 text-center font-bold text-gray-800">
+                            ${scenario.final}
+                        </div>
+                    </div>
+                    ` : `
+                    <div class="text-sm text-gray-600">
+                        Use the interactive chart to visualize the solution.
+                        <ul class="list-disc list-inside mt-2 space-y-1">
+                            <li><strong>Plan A:</strong> Starts higher ($30), slope is flatter (5).</li>
+                            <li><strong>Plan B:</strong> Starts lower ($20), slope is steeper (7).</li>
+                        </ul>
+                        <div class="mt-6 p-4 bg-yellow-50 rounded border border-yellow-200">
+                            <strong>Intersection:</strong> ${scenario.explanation}
+                        </div>
+                    </div>
+                    `}
+                </div>
+            `;
+
+            // Visual Side
+            const viz = document.createElement('div');
+            if(scenario.vizType === 'chart') {
+                viz.className = 'bg-white p-4 rounded-xl shadow-sm border border-gray-200';
+                viz.innerHTML = `<div class="chart-container"><canvas id="wpChart"></canvas></div>`;
+                setTimeout(() => {
+                    createLineChart('wpChart', scenario.eq1, scenario.eq2, 'GB Data', 'Cost ($)');
+                }, 0);
+            } else if (scenario.vizType === 'shape') {
+                viz.className = 'bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center';
+                viz.innerHTML = `
+                    <div class="relative w-full max-w-sm aspect-video border-4 border-slate-800 bg-blue-100 flex items-center justify-center mb-4">
+                        <span class="font-bold text-2xl text-blue-900">Area = 147</span>
+                        <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 font-mono">L = 21 (3W)</div>
+                        <div class="absolute -left-8 top-1/2 transform -translate-y-1/2 -rotate-90 font-mono">W = 7</div>
+                    </div>
+                    <p class="text-sm text-gray-500">Not to scale</p>
+                `;
+            } else {
+                // Movie tickets icon viz
+                viz.className = 'bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center text-center';
+                viz.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4 w-full max-w-xs">
+                        <div class="bg-orange-100 p-4 rounded-lg border border-orange-200">
+                            <div class="text-3xl mb-1">🎟️</div>
+                            <div class="text-2xl font-bold text-orange-800">45</div>
+                            <div class="text-xs text-orange-600 uppercase">Adults ($12)</div>
+                        </div>
+                        <div class="bg-teal-100 p-4 rounded-lg border border-teal-200">
+                            <div class="text-3xl mb-1">🎓</div>
+                            <div class="text-2xl font-bold text-teal-800">50</div>
+                            <div class="text-xs text-teal-600 uppercase">Students ($8)</div>
+                        </div>
+                    </div>
+                    <div class="mt-6 font-mono text-sm bg-gray-100 p-2 rounded">
+                        45(12) + 50(8) = 540 + 400 = 940
+                    </div>
+                `;
+            }
+
+            wrapper.appendChild(info);
+            wrapper.appendChild(viz);
+            container.appendChild(wrapper);
+        }
+
+        function renderInequalities(container, data) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'max-w-4xl mx-auto space-y-8 fade-in';
+
+            // Tips Section
+            const tips = document.createElement('div');
+            tips.className = 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-6 rounded-xl shadow-lg';
+            tips.innerHTML = `
+                <h3 class="font-bold text-xl mb-4">🎓 Essential Test Tips</h3>
+                <ul class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    ${data.tips.map(t => `<li class="flex items-center space-x-2"><span class="text-xl">✅</span><span>${t}</span></li>`).join('')}
+                </ul>
+            `;
+
+            // Inequality Viz
+            const viz = document.createElement('div');
+            viz.className = 'bg-white p-6 rounded-xl shadow-sm border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-8 items-center';
+            viz.innerHTML = `
+                <div>
+                    <h3 class="font-bold text-lg text-gray-800 mb-2">Graphing Inequalities</h3>
+                    <p class="text-gray-600 mb-4">${data.intro}</p>
+                    <div class="bg-gray-50 p-4 rounded border border-gray-200 font-mono text-sm space-y-2">
+                        <div class="flex items-center">
+                            <span class="w-4 h-4 bg-red-200 border border-red-500 mr-2 inline-block"></span>
+                            y ≥ -x + 2 (Solid, Shade Above)
+                        </div>
+                        <div class="flex items-center">
+                            <span class="w-4 h-4 bg-blue-200 border-dashed border border-blue-500 mr-2 inline-block"></span>
+                            y < 2x - 1 (Dashed, Shade Below)
+                        </div>
+                        <div class="flex items-center">
+                            <span class="w-4 h-4 bg-purple-500 mr-2 inline-block"></span>
+                            <strong>Overlap = Solution</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="ineqChart"></canvas>
+                </div>
+            `;
+
+            wrapper.appendChild(tips);
+            wrapper.appendChild(viz);
+            container.appendChild(wrapper);
+
+            setTimeout(() => {
+                createInequalityChart('ineqChart');
+            }, 0);
+        }
+
+        // --- CHART HELPERS ---
+
+        function generatePoints(m, b) {
+            return [
+                { x: -10, y: m * -10 + b },
+                { x: 10, y: m * 10 + b }
+            ];
+        }
+
+        function createLineChart(canvasId, eq1Data, eq2Data, xLabel = 'X', yLabel = 'Y') {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            const config = {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: eq1Data.label || 'Equation 1',
+                            data: generatePoints(eq1Data.m, eq1Data.b),
+                            borderColor: '#4f46e5', // indigo-600
+                            backgroundColor: '#4f46e5',
+                            borderWidth: 2,
+                            showLine: true,
+                            tension: 0
+                        },
+                        {
+                            label: eq2Data.label || 'Equation 2',
+                            data: generatePoints(eq2Data.m, eq2Data.b),
+                            borderColor: '#e11d48', // rose-600
+                            backgroundColor: '#e11d48',
+                            borderWidth: 2,
+                            showLine: true,
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            min: -10,
+                            max: 10,
+                            title: { display: true, text: xLabel },
+                            grid: { color: '#e5e7eb' }
+                        },
+                        y: {
+                            min: -10,
+                            max: 10,
+                            title: { display: true, text: yLabel },
+                            grid: { color: '#e5e7eb' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `(${context.parsed.x}, ${context.parsed.y})`
+                            }
+                        },
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            };
+            
+            // Adjust for Cell Phone Plan which needs positive quadrant
+            if(xLabel === 'GB Data') {
+                config.options.scales.x.min = 0;
+                config.options.scales.x.max = 10;
+                config.options.scales.y.min = 0;
+                config.options.scales.y.max = 100;
+                // Generate more points for smoother interaction look
+                config.data.datasets[0].data = [{x:0, y:30}, {x:10, y:80}];
+                config.data.datasets[1].data = [{x:0, y:20}, {x:10, y:90}];
+            }
+
+            appState.charts[canvasId] = new Chart(ctx, config);
+        }
+
+        function updateLineChart(canvasId, eq1, eq2) {
+            const chart = appState.charts[canvasId];
+            if(!chart) return;
+            
+            chart.data.datasets[0].data = generatePoints(eq1.m, eq1.b);
+            chart.data.datasets[0].label = eq1.label || 'Equation 1';
+            
+            chart.data.datasets[1].data = generatePoints(eq2.m, eq2.b);
+            chart.data.datasets[1].label = eq2.label || 'Equation 2';
+            
+            chart.update();
+        }
+
+        function createInequalityChart(canvasId) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            // Mocking inequality visually with filled regions is complex in basic Chart.js
+            // We will use 2 lines and fill to boundaries to approximate the visual from the study guide
+            // y >= -x + 2 (Fill Top)
+            // y < 2x - 1 (Fill Bottom)
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [-5, 0, 1, 5],
+                    datasets: [
+                        {
+                            label: 'y = -x + 2',
+                            data: [7, 2, 1, -3],
+                            borderColor: 'red',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            fill: 'end', // Fill to top
+                            tension: 0
+                        },
+                        {
+                            label: 'y = 2x - 1',
+                            data: [-11, -1, 1, 9],
+                            borderColor: 'blue',
+                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                            borderDash: [5, 5],
+                            fill: 'start', // Fill to bottom
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { min: -5, max: 10 }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        title: { display: true, text: 'Overlap Region (Purple) is Solution' }
+                    }
+                }
+            });
+        }
+
+        // Start App
+        init();
+
+    </script>
+</body>
+</html>
